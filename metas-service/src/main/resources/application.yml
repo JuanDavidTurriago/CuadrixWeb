@@ -1,0 +1,66 @@
+server:
+  port: 8083
+
+spring:
+  application:
+    name: metas-service
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/metas_db}
+    username: ${DB_USER:cuadrix}
+    password: ${DB_PASSWORD:cuadrix}
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+    defer-datasource-initialization: true   # data.sql corre después de crear las tablas
+  sql:
+    init:
+      mode: always
+  cloud:
+    loadbalancer:
+      cache:
+        ttl: 5s   # por defecto 35 s: tras reiniciar finanzas-service se seguía usando su IP vieja
+    openfeign:
+      circuitbreaker:
+        enabled: true   # FinanzasClient usa su respaldo cuando finanzas-service falla (RF-15.R3)
+
+# Circuit breaker de la llamada a finanzas-service (RNF-06). Ventana pequeña para que se vea en la demo:
+# con 5 llamadas y 50 % de fallos se abre, espera 10 s y deja pasar 2 llamadas de prueba.
+resilience4j:
+  circuitbreaker:
+    configs:
+      default:
+        sliding-window-type: COUNT_BASED
+        sliding-window-size: 5
+        minimum-number-of-calls: 5
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 10s
+        permitted-number-of-calls-in-half-open-state: 2
+  timelimiter:
+    configs:
+      default:
+        timeout-duration: 2s
+
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka}
+    # Refresca el registro cada 5 s (por defecto 30 s), como el gateway. Sin esto, justo después de
+    # arrancar metas no ve a finanzas-service durante ~30 s y los aportes responden 503 (bug CDW-104).
+    registry-fetch-interval-seconds: 5
+  instance:
+    prefer-ip-address: true
+    lease-renewal-interval-in-seconds: 5
+
+springdoc:
+  api-docs:
+    path: /api/metas/v3/api-docs
+  swagger-ui:
+    path: /api/metas/swagger-ui.html
+    persist-authorization: true   # conserva el token de "Authorize" al recargar (RNF-08)
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health

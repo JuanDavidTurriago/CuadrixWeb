@@ -1,0 +1,44 @@
+server:
+  port: 8081
+
+spring:
+  application:
+    name: auth-service
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/auth_db}
+    username: ${DB_USER:cuadrix}
+    password: ${DB_PASSWORD:cuadrix}
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+    defer-datasource-initialization: true   # data.sql corre después de crear las tablas
+  sql:
+    init:
+      mode: always
+
+jwt:
+  # Solo para desarrollo: en Docker llega por la variable JWT_SECRET (mínimo 32 caracteres).
+  secret: ${JWT_SECRET:clave-solo-para-desarrollo-cuadrix-2026-minimo-32}
+  expiracion-minutos: 15
+
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka}
+  instance:
+    prefer-ip-address: true
+    lease-renewal-interval-in-seconds: 5
+
+springdoc:
+  api-docs:
+    path: /api/auth/v3/api-docs
+  swagger-ui:
+    path: /api/auth/swagger-ui.html
+    persist-authorization: true   # conserva el token de "Authorize" al recargar (RNF-08)
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
