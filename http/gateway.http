@@ -1,0 +1,81 @@
+### =====================================================================
+### Cuadrix Web · seguridad del API Gateway (CDW-11 · G-04, RF-02.CA3, RNF-04)
+### Se ejecuta con la extensión "REST Client" de VS Code (humao.rest-client).
+### =====================================================================
+
+@gateway = http://localhost:8080
+
+### 1) Login del usuario demo → 200 (guarda el token para las demás peticiones)
+# @name login
+POST {{gateway}}/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "demo@cuadrix.co",
+  "password": "Demo1234"
+}
+
+###
+@token = {{login.response.body.token}}
+
+### 2) Sin token → 401 "Tu sesión expiró o no es válida" (formato G-03)
+GET {{gateway}}/api/auth/me
+
+### 3) Encabezado sin "Bearer " → 401
+GET {{gateway}}/api/auth/me
+Authorization: {{token}}
+
+### 4) Token ALTERADO (firmado con otra clave) → 401
+GET {{gateway}}/api/auth/me
+Authorization: Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIiwiZW1haWwiOiJkZW1vQGN1YWRyaXguY28iLCJub21icmUiOiJVc3VhcmlvIERlbW8iLCJpYXQiOjE3NjU4MDAwMDAsImV4cCI6NDEwMjQ0NDgwMH0.DD143p66qcm3-i-UJhKAAB-yAqFNKs2nMPovkFTefKY
+
+### 5) Token VENCIDO (firmado con la clave de desarrollo, venció en dic 2025) → 401
+GET {{gateway}}/api/auth/me
+Authorization: Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIiwiZW1haWwiOiJkZW1vQGN1YWRyaXguY28iLCJub21icmUiOiJVc3VhcmlvIERlbW8iLCJpYXQiOjE3NjU4MDAwMDAsImV4cCI6MTc2NTgwMDkwMH0.QlnAG0Kc9O_aBhxwX23z7O_Wd3fnclfMSjsNG7aVopk
+
+### 6) Token válido → 200 con los datos del usuario 1 (el servicio recibió X-Usuario-Id = 1)
+GET {{gateway}}/api/auth/me
+Authorization: Bearer {{token}}
+
+### 7) X-Usuario-Id FALSO enviado por el cliente → 200: se ignora, responde el usuario 1 y no el 99
+GET {{gateway}}/api/auth/me
+Authorization: Bearer {{token}}
+X-Usuario-Id: 99
+
+### 8) Ruta pública sin token (login con credenciales malas) → 401 de auth-service
+###    "Correo o contraseña incorrectos": el gateway la dejó pasar
+POST {{gateway}}/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "demo@cuadrix.co",
+  "password": "Equivocada1"
+}
+
+### 9) Swagger es público → 302 (redirección a swagger-ui/index.html)
+GET {{gateway}}/api/finanzas/swagger-ui.html
+
+### 9b) Swagger UI sin token → 200 (HTML)
+GET {{gateway}}/api/finanzas/swagger-ui/index.html
+
+### 10) OpenAPI de un servicio, sin token → 200 (JSON)
+GET {{gateway}}/api/auth/v3/api-docs
+
+### 11) Las rutas /internal/** no se enrutan desde el gateway (G-05) → 404 "La ruta no existe"
+GET {{gateway}}/internal/saldo
+Authorization: Bearer {{token}}
+
+### 12) Tampoco con el prefijo del servicio → 404
+GET {{gateway}}/api/finanzas/internal/saldo
+Authorization: Bearer {{token}}
+
+### 13) Ruta sin servicio → 404 con el formato de G-03 (bug CDW-101)
+GET {{gateway}}/api/noexiste
+Authorization: Bearer {{token}}
+
+### 14) Método no permitido → 405 "Método no permitido en esta ruta"
+PATCH {{gateway}}/api/finanzas/cuentas/1
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{}

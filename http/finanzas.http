@@ -1,0 +1,686 @@
+### =====================================================================
+### Cuadrix Web · finanzas-service (a través del gateway)
+### Se ejecuta con la extensión "REST Client" de VS Code (humao.rest-client).
+### Primero ejecuta "login": las demás peticiones usan su token.
+### =====================================================================
+
+@gateway = http://localhost:8080
+
+### Login del usuario demo → 200
+# @name login
+POST {{gateway}}/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "demo@cuadrix.co",
+  "password": "Demo1234"
+}
+
+###
+@token = {{login.response.body.token}}
+
+### =====================================================================
+### Perfil financiero · RF-05, RF-06 (CDW-20)
+### =====================================================================
+
+### Perfil del usuario demo → 200 con sus parámetros (1.200.000 quincenal, empleado → 2.400.000 → 1.920.000)
+GET {{gateway}}/api/finanzas/perfil
+Authorization: Bearer {{token}}
+
+### Actualizar el perfil → 200 y el global sugerido se recalcula (RF-06.CA1)
+### (si el global lo creó el usuario, no se toca: RF-06.CA2)
+PUT {{gateway}}/api/finanzas/perfil
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "estadoLaboral": "EMPLEADO",
+  "tipoIngreso": "FIJO",
+  "frecuenciaIngreso": "QUINCENAL",
+  "montoBase": 1000000
+}
+
+### Volver al perfil de la semilla → 200
+PUT {{gateway}}/api/finanzas/perfil
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "estadoLaboral": "EMPLEADO",
+  "tipoIngreso": "FIJO",
+  "frecuenciaIngreso": "QUINCENAL",
+  "montoBase": 1200000
+}
+
+### Monto base 0 → 400 (RF-05.CA3)
+PUT {{gateway}}/api/finanzas/perfil
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "estadoLaboral": "EMPLEADO",
+  "tipoIngreso": "FIJO",
+  "frecuenciaIngreso": "MENSUAL",
+  "montoBase": 0
+}
+
+### ---------------------------------------------------------------------
+### Onboarding de un usuario nuevo (RF-05.CA1 a CA3)
+### ---------------------------------------------------------------------
+
+### Registrar un usuario nuevo → 201 (el correo lleva la hora para poder repetir la petición)
+# @name registroNuevo
+POST {{gateway}}/api/auth/registro
+Content-Type: application/json
+
+{
+  "nombre": "Ana Onboarding",
+  "email": "ana.onboarding.{{$timestamp}}@cuadrix.co",
+  "password": "Ana12345"
+}
+
+### Iniciar sesión con el usuario nuevo → 200
+# @name loginNuevo
+POST {{gateway}}/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "{{registroNuevo.response.body.email}}",
+  "password": "Ana12345"
+}
+
+###
+@tokenNuevo = {{loginNuevo.response.body.token}}
+
+### Sin perfil → 404 (el frontend lleva al onboarding, RF-05.R2)
+GET {{gateway}}/api/finanzas/perfil
+Authorization: Bearer {{tokenNuevo}}
+
+### Onboarding sin métodos de pago → 400 "Marca al menos un método de pago" (RF-05.CA3)
+PUT {{gateway}}/api/finanzas/perfil
+Authorization: Bearer {{tokenNuevo}}
+Content-Type: application/json
+
+{
+  "estadoLaboral": "INDEPENDIENTE",
+  "tipoIngreso": "VARIABLE",
+  "frecuenciaIngreso": "SEMANAL",
+  "montoBase": 300000,
+  "cuentasIniciales": []
+}
+
+### Onboarding completo → 200 con parámetros; crea Efectivo, Débito y el global sugerido (RF-05.CA2)
+### 300.000 semanal → 1.300.000 al mes → 70 % = 910.000
+PUT {{gateway}}/api/finanzas/perfil
+Authorization: Bearer {{tokenNuevo}}
+Content-Type: application/json
+
+{
+  "estadoLaboral": "INDEPENDIENTE",
+  "tipoIngreso": "VARIABLE",
+  "frecuenciaIngreso": "SEMANAL",
+  "montoBase": 300000,
+  "cuentasIniciales": [
+    { "tipo": "EFECTIVO", "saldoInicial": 80000 },
+    { "tipo": "DEBITO", "saldoInicial": 0 }
+  ]
+}
+
+### Las cuentas creadas por el onboarding → 200
+GET {{gateway}}/api/finanzas/cuentas
+Authorization: Bearer {{tokenNuevo}}
+
+### El presupuesto global sugerido → 200
+GET {{gateway}}/api/finanzas/presupuestos
+Authorization: Bearer {{tokenNuevo}}
+
+### =====================================================================
+### Categorías · RF-08 (CDW-13)
+### =====================================================================
+
+### Listar todas → 200: 15 globales primero y luego las propias (RF-08.R5)
+GET {{gateway}}/api/finanzas/categorias
+Authorization: Bearer {{token}}
+
+### Filtro por tipo → 200
+GET {{gateway}}/api/finanzas/categorias?tipo=GASTO
+Authorization: Bearer {{token}}
+
+### Tipo inválido → 400 "El parámetro 'tipo' tiene un valor inválido"
+GET {{gateway}}/api/finanzas/categorias?tipo=OTRO
+Authorization: Bearer {{token}}
+
+### Obtener una global → 200
+GET {{gateway}}/api/finanzas/categorias/1
+Authorization: Bearer {{token}}
+
+### Crear una categoría propia → 201
+# @name categoriaNueva
+POST {{gateway}}/api/finanzas/categorias
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "nombre": "Mascotas",
+  "tipo": "GASTO",
+  "icono": "heart"
+}
+
+###
+@categoriaId = {{categoriaNueva.response.body.id}}
+
+### Mismo nombre y tipo → 409 (RF-08.R2)
+POST {{gateway}}/api/finanzas/categorias
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "nombre": "mascotas",
+  "tipo": "GASTO"
+}
+
+### Mismo nombre que una global del mismo tipo → 409 (RF-08.R2)
+POST {{gateway}}/api/finanzas/categorias
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "nombre": "Comida",
+  "tipo": "GASTO"
+}
+
+### Campos inválidos → 400 con "errores" (G-03)
+POST {{gateway}}/api/finanzas/categorias
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "nombre": "",
+  "tipo": null
+}
+
+### Editar la propia → 200
+PUT {{gateway}}/api/finanzas/categorias/{{categoriaId}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "nombre": "Mascotas y veterinaria",
+  "tipo": "GASTO",
+  "icono": "heart"
+}
+
+### Editar una global → 409 "Las categorías predeterminadas no se pueden modificar" (RF-08.R3)
+PUT {{gateway}}/api/finanzas/categorias/1
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "nombre": "Comidita",
+  "tipo": "GASTO"
+}
+
+### Eliminar una global → 409 (RF-08.R3)
+DELETE {{gateway}}/api/finanzas/categorias/1
+Authorization: Bearer {{token}}
+
+### Eliminar la propia (sin movimientos) → 204
+DELETE {{gateway}}/api/finanzas/categorias/{{categoriaId}}
+Authorization: Bearer {{token}}
+
+### Categoría inexistente o de otro usuario → 404
+GET {{gateway}}/api/finanzas/categorias/9999
+Authorization: Bearer {{token}}
+
+### =====================================================================
+### Cuentas · RF-07 (CDW-15)
+### =====================================================================
+
+### Listar con saldo actual → 200 (una sola consulta agregada)
+GET {{gateway}}/api/finanzas/cuentas
+Authorization: Bearer {{token}}
+
+### Listar sin token → 401
+GET {{gateway}}/api/finanzas/cuentas
+
+### Obtener la cuenta 1 (Efectivo del demo) → 200
+GET {{gateway}}/api/finanzas/cuentas/1
+Authorization: Bearer {{token}}
+
+### Cuenta inexistente o de otro usuario → 404 "Cuenta no encontrada"
+GET {{gateway}}/api/finanzas/cuentas/9999
+Authorization: Bearer {{token}}
+
+### Crear → 201 (saldoActual = saldoInicial)
+# @name cuentaNueva
+POST {{gateway}}/api/finanzas/cuentas
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "nombre": "Nequi",
+  "tipo": "DEBITO",
+  "saldoInicial": 0
+}
+
+###
+@cuentaId = {{cuentaNueva.response.body.id}}
+
+### Nombre repetido sin distinguir mayúsculas → 409
+POST {{gateway}}/api/finanzas/cuentas
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "nombre": "EFECTIVO",
+  "tipo": "EFECTIVO",
+  "saldoInicial": 1000
+}
+
+### Saldo inicial negativo y tipo inválido → 400
+POST {{gateway}}/api/finanzas/cuentas
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "nombre": "Mala",
+  "tipo": "EFECTIVO",
+  "saldoInicial": -5
+}
+
+### Editar → 200
+PUT {{gateway}}/api/finanzas/cuentas/{{cuentaId}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "nombre": "Nequi personal",
+  "tipo": "DEBITO",
+  "saldoInicial": 20000
+}
+
+### Editar una cuenta inexistente o de otro usuario → 404
+PUT {{gateway}}/api/finanzas/cuentas/9999
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "nombre": "Ajena",
+  "tipo": "DEBITO",
+  "saldoInicial": 0
+}
+
+### Eliminar una cuenta con movimientos → 409 (RF-07.CA3, G-06)
+DELETE {{gateway}}/api/finanzas/cuentas/1
+Authorization: Bearer {{token}}
+
+### Eliminar la nueva (sin movimientos) → 204
+DELETE {{gateway}}/api/finanzas/cuentas/{{cuentaId}}
+Authorization: Bearer {{token}}
+
+### Eliminarla otra vez → 404
+DELETE {{gateway}}/api/finanzas/cuentas/{{cuentaId}}
+Authorization: Bearer {{token}}
+
+### =====================================================================
+### Transacciones · RF-09, RF-10, RF-11 (CDW-14)
+### =====================================================================
+
+### Listado del mes actual → 200 (sin "mes" se usa el actual, G-02), página 0 de 20
+GET {{gateway}}/api/finanzas/transacciones
+Authorization: Bearer {{token}}
+
+### Filtros combinados → 200: gastos de Comida en la cuenta Débito, 5 por página (RF-10.CA1)
+GET {{gateway}}/api/finanzas/transacciones?tipo=GASTO&categoriaId=1&cuentaId=2&page=0&size=5
+Authorization: Bearer {{token}}
+
+### Mes inválido → 400 "El mes debe tener el formato AAAA-MM"
+GET {{gateway}}/api/finanzas/transacciones?mes=diciembre
+Authorization: Bearer {{token}}
+
+### Crear un gasto válido → 201 { transaccion, alertas } (RF-09.CA1)
+### Con la semilla Comida pasa de 295.000 a 320.000 de 400.000 (80 %): trae la alerta PREVENTIVA.
+# @name transaccionNueva
+POST {{gateway}}/api/finanzas/transacciones
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "tipo": "GASTO",
+  "monto": 25000,
+  "categoriaId": 1,
+  "cuentaId": 1,
+  "fecha": "{{$datetime 'YYYY-MM-DD'}}",
+  "descripcion": "Almuerzo"
+}
+
+###
+@transaccionId = {{transaccionNueva.response.body.transaccion.id}}
+
+### Obtener la transacción creada → 200
+GET {{gateway}}/api/finanzas/transacciones/{{transaccionId}}
+Authorization: Bearer {{token}}
+
+### Monto 0 → 400 con el error en "monto" (RF-09.CA2)
+POST {{gateway}}/api/finanzas/transacciones
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "tipo": "GASTO",
+  "monto": 0,
+  "categoriaId": 1,
+  "cuentaId": 1,
+  "fecha": "{{$datetime 'YYYY-MM-DD'}}"
+}
+
+### Categoría de otro tipo (INGRESO con Comida) → 400 (RF-09.R1)
+POST {{gateway}}/api/finanzas/transacciones
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "tipo": "INGRESO",
+  "monto": 10000,
+  "categoriaId": 1,
+  "cuentaId": 1,
+  "fecha": "{{$datetime 'YYYY-MM-DD'}}"
+}
+
+### Cuenta inexistente o de otro usuario → 404 (RF-09.CA2)
+POST {{gateway}}/api/finanzas/transacciones
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "tipo": "GASTO",
+  "monto": 10000,
+  "categoriaId": 1,
+  "cuentaId": 9999,
+  "fecha": "{{$datetime 'YYYY-MM-DD'}}"
+}
+
+### Fecha futura → 400 "La fecha no puede ser futura"
+POST {{gateway}}/api/finanzas/transacciones
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "tipo": "GASTO",
+  "monto": 10000,
+  "categoriaId": 1,
+  "cuentaId": 1,
+  "fecha": "2099-01-01"
+}
+
+### Editar (corregir el monto) → 200 (RF-11.CA1)
+PUT {{gateway}}/api/finanzas/transacciones/{{transaccionId}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "tipo": "GASTO",
+  "monto": 22000,
+  "categoriaId": 1,
+  "cuentaId": 1,
+  "fecha": "{{$datetime 'YYYY-MM-DD'}}",
+  "descripcion": "Almuerzo corregido"
+}
+
+### Editar con monto 0 → 400 con el error en "monto"
+PUT {{gateway}}/api/finanzas/transacciones/{{transaccionId}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "tipo": "GASTO",
+  "monto": 0,
+  "categoriaId": 1,
+  "cuentaId": 1,
+  "fecha": "{{$datetime 'YYYY-MM-DD'}}",
+  "descripcion": "Almuerzo"
+}
+
+### Eliminar → 204 (RF-11.R2)
+DELETE {{gateway}}/api/finanzas/transacciones/{{transaccionId}}
+Authorization: Bearer {{token}}
+
+### Ya no existe → 404
+GET {{gateway}}/api/finanzas/transacciones/{{transaccionId}}
+Authorization: Bearer {{token}}
+
+### Eliminarla otra vez → 404
+DELETE {{gateway}}/api/finanzas/transacciones/{{transaccionId}}
+Authorization: Bearer {{token}}
+
+### =====================================================================
+### Presupuestos · RF-16 (CDW-21)
+### =====================================================================
+
+### Listar con el consumo del mes actual → 200: el global primero (RF-16.R5)
+GET {{gateway}}/api/finanzas/presupuestos
+Authorization: Bearer {{token}}
+
+### Listar con el consumo de otro mes → 200
+GET {{gateway}}/api/finanzas/presupuestos?mes=2026-11
+Authorization: Bearer {{token}}
+
+### Mes inválido → 400
+GET {{gateway}}/api/finanzas/presupuestos?mes=noviembre
+Authorization: Bearer {{token}}
+
+### Obtener el global de la semilla → 200
+GET {{gateway}}/api/finanzas/presupuestos/1
+Authorization: Bearer {{token}}
+
+### Presupuesto inexistente o de otro usuario → 404 "Presupuesto no encontrado"
+GET {{gateway}}/api/finanzas/presupuestos/9999
+Authorization: Bearer {{token}}
+
+### Crear uno de Transporte → 201 con gastado, consumo y estado
+# @name presupuestoNuevo
+POST {{gateway}}/api/finanzas/presupuestos
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "categoriaId": 2,
+  "montoMaximo": 150000
+}
+
+###
+@presupuestoId = {{presupuestoNuevo.response.body.id}}
+
+### Otro de Transporte → 409 "Ya tienes un presupuesto para esa categoría" (RF-16.CA2)
+POST {{gateway}}/api/finanzas/presupuestos
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "categoriaId": 2,
+  "montoMaximo": 90000
+}
+
+### Un segundo global → 409 (RF-16.CA2)
+POST {{gateway}}/api/finanzas/presupuestos
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "categoriaId": null,
+  "montoMaximo": 2000000
+}
+
+### Categoría de ingreso → 400 "La categoría del presupuesto debe ser de gasto"
+POST {{gateway}}/api/finanzas/presupuestos
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "categoriaId": 11,
+  "montoMaximo": 100000
+}
+
+### Monto 0 → 400 con "errores"
+POST {{gateway}}/api/finanzas/presupuestos
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "categoriaId": 3,
+  "montoMaximo": 0
+}
+
+### Editar → 200
+PUT {{gateway}}/api/finanzas/presupuestos/{{presupuestoId}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "categoriaId": 2,
+  "montoMaximo": 120000
+}
+
+### Editar uno inexistente o de otro usuario → 404
+PUT {{gateway}}/api/finanzas/presupuestos/9999
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "categoriaId": 2,
+  "montoMaximo": 120000
+}
+
+### Eliminar → 204
+DELETE {{gateway}}/api/finanzas/presupuestos/{{presupuestoId}}
+Authorization: Bearer {{token}}
+
+### Eliminarlo otra vez → 404
+DELETE {{gateway}}/api/finanzas/presupuestos/{{presupuestoId}}
+Authorization: Bearer {{token}}
+
+### =====================================================================
+### Alertas de presupuesto · RF-17 (CDW-22)
+### Semilla: Comida del mes actual suma $ 295.000 de $ 400.000 (≈ 74 %).
+### Ejecuta las 3 peticiones en orden (si ya las ejecutaste este mes, las alertas no se repiten).
+### =====================================================================
+
+### Gasto de $ 30.000 en Comida → 201; con la semilla sube a 81 % y "alertas" trae la PREVENTIVA de Comida
+# @name alertaPreventiva
+POST {{gateway}}/api/finanzas/transacciones
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "tipo": "GASTO",
+  "monto": 30000,
+  "categoriaId": 1,
+  "cuentaId": 1,
+  "fecha": "{{$datetime 'YYYY-MM-DD'}}",
+  "descripcion": "Mercado (alerta preventiva)"
+}
+
+### Gasto de $ 80.000 en Comida → 201; sube a 101 % y trae solo la CRITICA de Comida
+# @name alertaCritica
+POST {{gateway}}/api/finanzas/transacciones
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "tipo": "GASTO",
+  "monto": 80000,
+  "categoriaId": 1,
+  "cuentaId": 1,
+  "fecha": "{{$datetime 'YYYY-MM-DD'}}",
+  "descripcion": "Mercado (alerta crítica)"
+}
+
+### Un gasto más en Comida → 201 con "alertas" vacía: la crítica no se repite (RF-17.R4)
+# @name sinAlerta
+POST {{gateway}}/api/finanzas/transacciones
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "tipo": "GASTO",
+  "monto": 5000,
+  "categoriaId": 1,
+  "cuentaId": 1,
+  "fecha": "{{$datetime 'YYYY-MM-DD'}}",
+  "descripcion": "Café"
+}
+
+### Un ingreso → 201 sin alertas: los ingresos no se evalúan (RF-17.R6)
+# @name ingresoSinAlerta
+POST {{gateway}}/api/finanzas/transacciones
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "tipo": "INGRESO",
+  "monto": 50000,
+  "categoriaId": 14,
+  "cuentaId": 1,
+  "fecha": "{{$datetime 'YYYY-MM-DD'}}",
+  "descripcion": "Regalo"
+}
+
+### Limpieza: borrar los 4 movimientos de la prueba de alertas → 204 cada uno
+### (eliminar no genera alertas, RF-17.R6). Así la demo queda como estaba.
+DELETE {{gateway}}/api/finanzas/transacciones/{{alertaPreventiva.response.body.transaccion.id}}
+Authorization: Bearer {{token}}
+
+### Limpieza 2 → 204
+DELETE {{gateway}}/api/finanzas/transacciones/{{alertaCritica.response.body.transaccion.id}}
+Authorization: Bearer {{token}}
+
+### Limpieza 3 → 204
+DELETE {{gateway}}/api/finanzas/transacciones/{{sinAlerta.response.body.transaccion.id}}
+Authorization: Bearer {{token}}
+
+### Limpieza 4 → 204
+DELETE {{gateway}}/api/finanzas/transacciones/{{ingresoSinAlerta.response.body.transaccion.id}}
+Authorization: Bearer {{token}}
+
+### =====================================================================
+### Resumen y estadísticas · RF-12, RF-13 (CDW-23)
+### Cálculo manual sobre la semilla (mes actual, antes de registrar movimientos nuevos):
+###   saldoCuentas = 150.000 + 800.000 + ingresos (3.900.000) − gastos (2.435.000) = 2.415.000
+###   ingresosMes = 1.500.000 · gastosMes = 1.040.000 · Vivienda 550.000 / 1.040.000 = 52,9 %
+### =====================================================================
+
+### Resumen del dashboard del mes actual → 200
+GET {{gateway}}/api/finanzas/resumen
+Authorization: Bearer {{token}}
+
+### Mes inválido → 400 "El mes debe tener el formato AAAA-MM"
+GET {{gateway}}/api/finanzas/resumen?mes=2026-13
+Authorization: Bearer {{token}}
+
+### Resumen de un mes sin datos → 200 con ceros y presupuestos en 0 %
+GET {{gateway}}/api/finanzas/resumen?mes=2020-01
+Authorization: Bearer {{token}}
+
+### Gastos por categoría del mes actual → 200 (de mayor a menor, con porcentaje)
+GET {{gateway}}/api/finanzas/estadisticas?tipo=GASTO
+Authorization: Bearer {{token}}
+
+### Tipo inválido → 400
+GET {{gateway}}/api/finanzas/estadisticas?tipo=AHORRO
+Authorization: Bearer {{token}}
+
+### Ingresos por categoría del mes actual → 200
+GET {{gateway}}/api/finanzas/estadisticas?tipo=INGRESO
+Authorization: Bearer {{token}}
+
+### Mes sin datos → 200 con lista vacía (la interfaz muestra "Aún no tienes gastos en …")
+GET {{gateway}}/api/finanzas/estadisticas?mes=2020-01&tipo=GASTO
+Authorization: Bearer {{token}}
+
+### Ingresos y gastos de los últimos 6 meses → 200 (los meses sin movimientos van en 0)
+GET {{gateway}}/api/finanzas/estadisticas/mensual?meses=6
+Authorization: Bearer {{token}}
+
+### Cantidad de meses que no es un número → 400
+GET {{gateway}}/api/finanzas/estadisticas/mensual?meses=seis
+Authorization: Bearer {{token}}

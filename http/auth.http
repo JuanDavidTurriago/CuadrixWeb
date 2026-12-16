@@ -1,0 +1,157 @@
+### =====================================================================
+### Cuadrix Web · auth-service (a través del gateway)
+### Se ejecuta con la extensión "REST Client" de VS Code (humao.rest-client).
+### Orden sugerido: ejecutar de arriba hacia abajo. El login guarda el token en {{token}}.
+### =====================================================================
+
+@gateway = http://localhost:8080
+
+### ---------------------------------------------------------------------
+### RF-01 · Registro
+### ---------------------------------------------------------------------
+
+### RF-01.CA1 · Registro correcto → 201 { id, nombre, email } (sin contraseña)
+### El correo lleva la hora para que la petición se pueda repetir.
+POST {{gateway}}/api/auth/registro
+Content-Type: application/json
+
+{
+  "nombre": "Ana Prueba",
+  "email": "ana.{{$timestamp}}@correo.com",
+  "password": "Clave1234"
+}
+
+### RF-01.CA2 · Correo ya registrado (el del demo) con otras mayúsculas y espacios → 409 "Ese correo ya está registrado"
+POST {{gateway}}/api/auth/registro
+Content-Type: application/json
+
+{
+  "nombre": "Ana Repetida",
+  "email": "  DEMO@Cuadrix.CO ",
+  "password": "Clave1234"
+}
+
+### RF-01.CA3 · Campos inválidos → 400 con "errores" por campo (formato G-03)
+POST {{gateway}}/api/auth/registro
+Content-Type: application/json
+
+{
+  "nombre": " ",
+  "email": "no-es-correo",
+  "password": "corta"
+}
+
+### G-03 · JSON mal formado → 400 "Formato de datos inválido"
+POST {{gateway}}/api/auth/registro
+Content-Type: application/json
+
+{ "nombre": "Ana",
+
+### ---------------------------------------------------------------------
+### RF-02 · Inicio de sesión
+### ---------------------------------------------------------------------
+
+### RF-02.CA1 · Login correcto (usuario demo) → 200 { token, expiraEn, usuario }
+# @name login
+POST {{gateway}}/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "demo@cuadrix.co",
+  "password": "Demo1234"
+}
+
+### RF-02.CA2 · Contraseña incorrecta → 401 "Correo o contraseña incorrectos"
+POST {{gateway}}/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "demo@cuadrix.co",
+  "password": "Otra1234"
+}
+
+### RF-02.R1 · Correo inexistente → 401 con el MISMO mensaje
+POST {{gateway}}/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "nadie@cuadrix.co",
+  "password": "Demo1234"
+}
+
+### ---------------------------------------------------------------------
+### RF-02.R5 · Datos del usuario (requieren el token del login)
+### El token sale de la respuesta de la petición "login" (ejecútala primero).
+### ---------------------------------------------------------------------
+
+@token = {{login.response.body.token}}
+
+### GET /me → 200 { id: 1, nombre, email }
+GET {{gateway}}/api/auth/me
+Authorization: Bearer {{token}}
+
+### GET /me sin token → 401 "Tu sesión expiró o no es válida" (lo responde el gateway)
+GET {{gateway}}/api/auth/me
+
+### PUT /me → 200 con el nombre nuevo
+PUT {{gateway}}/api/auth/me
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "nombre": "Usuario Demo"
+}
+
+### PUT /me con nombre inválido → 400
+PUT {{gateway}}/api/auth/me
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "nombre": "A"
+}
+
+### ---------------------------------------------------------------------
+### RF-03 · Cambio de contraseña (CDW-17)
+### ---------------------------------------------------------------------
+
+### RF-03.CA2 · Contraseña actual incorrecta → 400 "La contraseña actual no es correcta"
+PUT {{gateway}}/api/auth/me/password
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "actual": "Equivocada1",
+  "nueva": "Nueva1234"
+}
+
+### Nueva contraseña inválida → 400 con el error en "nueva"
+PUT {{gateway}}/api/auth/me/password
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "actual": "Demo1234",
+  "nueva": "corta"
+}
+
+### RF-03.CA1 · Cambio correcto → 204 (después la anterior ya no sirve en el login)
+### Para dejar la demo como estaba, ejecuta luego la petición de abajo.
+PUT {{gateway}}/api/auth/me/password
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "actual": "Demo1234",
+  "nueva": "Nueva1234"
+}
+
+### Volver a la contraseña de la demo → 204
+PUT {{gateway}}/api/auth/me/password
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "actual": "Nueva1234",
+  "nueva": "Demo1234"
+}

@@ -1,0 +1,196 @@
+### =====================================================================
+### Cuadrix Web · metas-service (a través del gateway)
+### Se ejecuta con la extensión "REST Client" de VS Code (humao.rest-client).
+### Primero ejecuta "login": las demás peticiones usan su token.
+### =====================================================================
+
+@gateway = http://localhost:8080
+
+### Login del usuario demo → 200
+# @name login
+POST {{gateway}}/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "demo@cuadrix.co",
+  "password": "Demo1234"
+}
+
+###
+@token = {{login.response.body.token}}
+
+### =====================================================================
+### Parches · RF-14 (CDW-24)
+### =====================================================================
+
+### Listar → 200: "Viaje a Cartagena" con $ 350.000 de $ 1.500.000 (23,3 %), en curso
+GET {{gateway}}/api/metas/metas
+Authorization: Bearer {{token}}
+
+### Listar sin token → 401
+GET {{gateway}}/api/metas/metas
+
+### Detalle con sus aportes → 200
+GET {{gateway}}/api/metas/metas/1
+Authorization: Bearer {{token}}
+
+### Crear → 201 con progreso 0 y estado EN_CURSO (RF-14.CA1)
+# @name metaNueva
+POST {{gateway}}/api/metas/metas
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "nombre": "Portátil nuevo",
+  "montoObjetivo": 3000000,
+  "fechaLimite": "2027-12-31"
+}
+
+###
+@metaId = {{metaNueva.response.body.id}}
+
+### Fecha límite pasada, nombre vacío y monto 0 → 400 con "errores"
+POST {{gateway}}/api/metas/metas
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "nombre": "",
+  "montoObjetivo": 0,
+  "fechaLimite": "2020-01-01"
+}
+
+### Editar → 200
+PUT {{gateway}}/api/metas/metas/{{metaId}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "nombre": "Portátil para la U",
+  "montoObjetivo": 2800000,
+  "fechaLimite": "2027-10-31"
+}
+
+### Editar con la fecha límite en el pasado → 400 "La fecha límite debe ser posterior a hoy"
+PUT {{gateway}}/api/metas/metas/{{metaId}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "nombre": "Portátil para la U",
+  "montoObjetivo": 2800000,
+  "fechaLimite": "2020-01-31"
+}
+
+### Eliminar → 204 (los aportes se eliminan en cascada, RF-14.R4)
+DELETE {{gateway}}/api/metas/metas/{{metaId}}
+Authorization: Bearer {{token}}
+
+### Ya no existe (o es de otro usuario) → 404
+GET {{gateway}}/api/metas/metas/{{metaId}}
+Authorization: Bearer {{token}}
+
+### Eliminarlo otra vez → 404
+DELETE {{gateway}}/api/metas/metas/{{metaId}}
+Authorization: Bearer {{token}}
+
+# =====================================================================
+# Aportes, ahorro general y resumen (CDW-25, RF-15 y RF-12.R2)
+# =====================================================================
+
+### Parche para los aportes → 201
+# @name metaAportes
+POST {{gateway}}/api/metas/metas
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "nombre": "Viaje a Cartagena",
+  "montoObjetivo": 1200000,
+  "fechaLimite": "2027-06-30"
+}
+
+###
+@metaAportesId = {{metaAportes.response.body.id}}
+
+### Aportar a la meta → 201 (el progreso sube en GET /metas/{id})
+# @name aporteMeta
+POST {{gateway}}/api/metas/metas/{{metaAportesId}}/aportes
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "monto": 150000,
+  "nota": "Prima de diciembre"
+}
+
+###
+@aporteMetaId = {{aporteMeta.response.body.id}}
+
+### Monto 0 o fecha futura → 400 con "errores"
+POST {{gateway}}/api/metas/metas/{{metaAportesId}}/aportes
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "monto": 0,
+  "fecha": "2099-01-01"
+}
+
+### Aporte a un parche inexistente o de otro usuario → 404 "Parche no encontrado"
+POST {{gateway}}/api/metas/metas/999999/aportes
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "monto": 10000
+}
+
+### Aportar al ahorro general → 201
+# @name aporteGeneral
+POST {{gateway}}/api/metas/ahorro-general/aportes
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "monto": 50000
+}
+
+### Más que el saldo disponible → 400 "No puedes ahorrar más de tu saldo disponible ($ …)" (RF-15.CA2)
+POST {{gateway}}/api/metas/ahorro-general/aportes
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "monto": 999999999999
+}
+
+### Ahorro general: total y aportes sin parche → 200
+GET {{gateway}}/api/metas/ahorro-general
+Authorization: Bearer {{token}}
+
+### Ahorro general sin token → 401
+GET {{gateway}}/api/metas/ahorro-general
+
+### Resumen para el dashboard: total ahorrado, ahorro general y 3 metas más próximas → 200
+GET {{gateway}}/api/metas/resumen
+Authorization: Bearer {{token}}
+
+### Resumen sin token → 401
+GET {{gateway}}/api/metas/resumen
+
+### Eliminar un aporte → 204 (el dinero vuelve al saldo disponible, RF-15.R5)
+DELETE {{gateway}}/api/metas/aportes/{{aporteMetaId}}
+Authorization: Bearer {{token}}
+
+### Aporte inexistente o de otro usuario → 404
+DELETE {{gateway}}/api/metas/aportes/999999
+Authorization: Bearer {{token}}
+
+### Limpieza: borrar el aporte al ahorro general → 204
+DELETE {{gateway}}/api/metas/aportes/{{aporteGeneral.response.body.id}}
+Authorization: Bearer {{token}}
+
+### Limpieza: borrar el parche de los aportes → 204 (la demo queda como estaba)
+DELETE {{gateway}}/api/metas/metas/{{metaAportesId}}
+Authorization: Bearer {{token}}

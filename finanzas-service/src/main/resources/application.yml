@@ -1,0 +1,39 @@
+server:
+  port: 8082
+
+spring:
+  application:
+    name: finanzas-service
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/finanzas_db}
+    username: ${DB_USER:cuadrix}
+    password: ${DB_PASSWORD:cuadrix}
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+    defer-datasource-initialization: true   # data.sql corre después de crear las tablas
+  sql:
+    init:
+      mode: always
+
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka}
+  instance:
+    prefer-ip-address: true
+    lease-renewal-interval-in-seconds: 5
+
+springdoc:
+  api-docs:
+    path: /api/finanzas/v3/api-docs
+  swagger-ui:
+    path: /api/finanzas/swagger-ui.html
+    persist-authorization: true   # conserva el token de "Authorize" al recargar (RNF-08)
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
