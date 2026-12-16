@@ -1,0 +1,12 @@
+# Cuadrix Web · SOLO para desarrollo local (no se usa en la entrega).
+# Publica Postgres en localhost:5432 para correr un servicio desde el IDE
+# mientras el resto está en Docker:
+#
+#   docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d postgres eureka-server
+#
+# El docker-compose.yml principal NO publica el puerto de la base de datos.
+
+services:
+  postgres:
+    ports:
+      - "5432:5432"

@@ -1,0 +1,52 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: api-gateway
+  cloud:
+    loadbalancer:
+      cache:
+        ttl: 5s               # por defecto 35 s: tras reiniciar un servicio se seguía usando su IP vieja
+    gateway:
+      server:
+        webflux:            # Prefijo nuevo de Spring Cloud 2025 (error típico 1 del prompt maestro)
+          httpclient:
+            # Un servicio recién caído sigue unos segundos en el registro: sin este límite (45 s por
+            # defecto) la pantalla se quedaba en "Cargando…" en lugar de mostrar el aviso (CDW-110).
+            connect-timeout: 2000
+            response-timeout: 10s
+          routes:
+            # Se enruta por prefijo SIN quitarlo: los controladores ya viven en /api/<servicio>/...
+            - id: auth-service
+              uri: lb://auth-service
+              predicates:
+                - Path=/api/auth/**
+            - id: finanzas-service
+              uri: lb://finanzas-service
+              predicates:
+                - Path=/api/finanzas/**
+            - id: metas-service
+              uri: lb://metas-service
+              predicates:
+                - Path=/api/metas/**
+            # Las rutas /internal/** NO se enrutan: solo se usan entre servicios (G-05).
+
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_URL:http://localhost:8761/eureka}
+    registry-fetch-interval-seconds: 5
+  instance:
+    prefer-ip-address: true
+    lease-renewal-interval-in-seconds: 5
+
+jwt:
+  # Misma clave que auth-service (G-04). Solo para desarrollo: en Docker llega por JWT_SECRET.
+  secret: ${JWT_SECRET:clave-solo-para-desarrollo-cuadrix-2026-minimo-32}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health

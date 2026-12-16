@@ -1,0 +1,15 @@
+# Todo archivo de texto se guarda con saltos de línea LF (evita errores de CRLF en Docker/Linux).
+* text=auto eol=lf
+
+# Scripts de Windows sí llevan CRLF.
+*.cmd text eol=crlf
+*.bat text eol=crlf
+
+# Binarios
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.pdf binary
+*.jar binary

@@ -1,0 +1,124 @@
+# Cuadrix Web · docker-compose de la entrega (RNF-07)
+# Levantar todo:   docker compose up --build
+# Reiniciar datos: docker compose down -v   (¡borra las bases!)
+#
+# Solo publican puertos el frontend (3000), el gateway (8080) y Eureka (8761).
+# Los servicios de negocio y Postgres NO publican puertos (G-04, D-04).
+#
+# Orden de arranque (CDW-36): cada servicio tiene un healthcheck (/actuator/health) y espera por condición:
+#   postgres + eureka-server  →  auth, finanzas, metas y api-gateway  →  frontend
+# Así, cuando el frontend responde en :3000, todo lo demás ya está arriba y registrado en Eureka.
+
+# Healthcheck común de los servicios Spring Boot: wget (viene en la imagen alpine) a /actuator/health.
+# start_period: tiempo de gracia para el arranque de Spring (en ese lapso los fallos no cuentan).
+x-salud-spring: &salud-spring
+  interval: 10s
+  timeout: 5s
+  retries: 12
+  start_period: 40s
+
+# Hora de Colombia en todos los servicios. En UTC, después de las 7 p. m. "hoy" ya era mañana: se aceptaban
+# fechas futuras y el "mes actual" cambiaba cinco horas antes.
+x-zona: &zona America/Bogota
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      TZ: *zona
+      POSTGRES_USER: ${POSTGRES_USER:-cuadrix}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-cuadrix}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER"]
+      interval: 5s
+      retries: 12
+
+  eureka-server:                       # CDW-02 · Dev 1
+    build: ./eureka-server
+    ports: ["8761:8761"]
+    environment:
+      TZ: *zona
+    healthcheck:
+      <<: *salud-spring
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8761/actuator/health | grep -q UP"]
+
+  api-gateway:                         # CDW-02 · Dev 1
+    build: ./api-gateway
+    ports: ["8080:8080"]
+    environment:
+      EUREKA_URL: http://eureka-server:8761/eureka
+      TZ: *zona
+      JWT_SECRET: ${JWT_SECRET:-clave-solo-para-desarrollo-cuadrix-2026-minimo-32}
+    healthcheck:
+      <<: *salud-spring
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8080/actuator/health | grep -q UP"]
+    depends_on:
+      eureka-server: { condition: service_healthy }
+
+  auth-service:                        # CDW-03 · Dev 2
+    build: ./auth-service
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/auth_db
+      DB_USER: ${POSTGRES_USER:-cuadrix}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:-cuadrix}
+      EUREKA_URL: http://eureka-server:8761/eureka
+      TZ: *zona
+      JWT_SECRET: ${JWT_SECRET:-clave-solo-para-desarrollo-cuadrix-2026-minimo-32}
+    healthcheck:
+      <<: *salud-spring
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8081/actuator/health | grep -q UP"]
+    depends_on:
+      postgres: { condition: service_healthy }
+      eureka-server: { condition: service_healthy }
+
+  finanzas-service:                    # CDW-04 · Dev 3
+    build: ./finanzas-service
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/finanzas_db
+      DB_USER: ${POSTGRES_USER:-cuadrix}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:-cuadrix}
+      EUREKA_URL: http://eureka-server:8761/eureka
+      TZ: *zona
+    healthcheck:
+      <<: *salud-spring
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8082/actuator/health | grep -q UP"]
+    depends_on:
+      postgres: { condition: service_healthy }
+      eureka-server: { condition: service_healthy }
+
+  metas-service:                       # CDW-05 · Dev 4
+    build: ./metas-service
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/metas_db
+      DB_USER: ${POSTGRES_USER:-cuadrix}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:-cuadrix}
+      EUREKA_URL: http://eureka-server:8761/eureka
+      TZ: *zona
+    healthcheck:
+      <<: *salud-spring
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8083/actuator/health | grep -q UP"]
+    depends_on:
+      postgres: { condition: service_healthy }
+      eureka-server: { condition: service_healthy }
+
+  frontend:                            # CDW-06 · Dev 4
+    build: ./frontend
+    ports: ["3000:80"]
+    healthcheck:
+      # Página + una petición por todo el camino Nginx → gateway → Eureka → auth-service: "healthy"
+      # significa que ya se puede iniciar sesión, no solo que Nginx responde.
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/ > /dev/null && wget -qO- http://127.0.0.1/api/auth/v3/api-docs > /dev/null"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+    depends_on:
+      api-gateway: { condition: service_healthy }
+      auth-service: { condition: service_healthy }
+      finanzas-service: { condition: service_healthy }
+      metas-service: { condition: service_healthy }
+
+volumes:
+  pgdata:

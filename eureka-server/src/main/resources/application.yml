@@ -1,0 +1,27 @@
+server:
+  port: 8761
+
+spring:
+  application:
+    name: eureka-server
+
+eureka:
+  instance:
+    hostname: ${EUREKA_HOSTNAME:localhost}
+  client:
+    # Este servidor no se registra a sí mismo ni descarga el registro de otro servidor.
+    register-with-eureka: false
+    fetch-registry: false
+  server:
+    # En desarrollo no queremos que Eureka "proteja" instancias caídas.
+    enable-self-preservation: false
+    eviction-interval-timer-in-ms: 5000
+    # Sin la caché de solo lectura (30 s): un servicio se ve apenas se registra. Con ella, todo aparecía
+    # "healthy" pero el gateway respondía 503 durante ~30 s después de arrancar (bug CDW-105).
+    use-read-only-response-cache: false
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health

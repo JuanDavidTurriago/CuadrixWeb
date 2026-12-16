@@ -1,0 +1,67 @@
+# Cuadrix Web · Integración continua (CDW-01)
+# En cada PR hacia develop o main:
+#   - mvn -B verify en cada servicio Spring
+#   - npm ci && npm run build en el frontend
+# Si una carpeta todavía no existe (ticket pendiente), su paso se omite.
+
+name: CI
+
+on:
+  pull_request:
+    branches: [develop, main]
+  push:
+    branches: [develop, main]
+
+jobs:
+  backend:
+    name: Maven · ${{ matrix.servicio }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        servicio: [eureka-server, api-gateway, auth-service, finanzas-service, metas-service]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configurar Java 21
+        if: hashFiles(format('{0}/pom.xml', matrix.servicio)) != ''
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: ${{ matrix.servicio }}/pom.xml
+
+      - name: mvn verify
+        if: hashFiles(format('{0}/pom.xml', matrix.servicio)) != ''
+        working-directory: ${{ matrix.servicio }}
+        run: mvn -B verify
+
+      - name: Servicio aún no creado
+        if: hashFiles(format('{0}/pom.xml', matrix.servicio)) == ''
+        run: echo "${{ matrix.servicio }} todavía no existe; se omite."
+
+  frontend:
+    name: Node · frontend
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configurar Node 22
+        if: hashFiles('frontend/package-lock.json') != ''
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: npm ci y build
+        if: hashFiles('frontend/package-lock.json') != ''
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run build
+
+      - name: Frontend aún no creado
+        if: hashFiles('frontend/package-lock.json') == ''
+        run: echo "frontend todavía no existe; se omite."
