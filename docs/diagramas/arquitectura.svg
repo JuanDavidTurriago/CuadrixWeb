@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 900" width="1000" height="900" font-family="Segoe UI, Arial, sans-serif" font-size="17" fill="#1f2933">
+  <defs>
+    <marker id="f" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#1f2933"/></marker>
+    <marker id="g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#7a5195"/></marker>
+    <marker id="r" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#c2410c"/></marker>
+  </defs>
+  <rect width="1000" height="900" fill="#fff"/>
+  <!-- Red de Docker -->
+  <rect x="15" y="100" width="970" height="785" rx="12" fill="#f8fafc" stroke="#94a3b8" stroke-width="2"/>
+  <text x="32" y="126" font-size="16" fill="#52606d">Red interna de Docker (docker compose)</text>
+  <!-- Usuario -->
+  <rect x="350" y="12" width="300" height="50" rx="25" fill="#fff" stroke="#1f2933" stroke-width="2"/>
+  <text x="500" y="43" text-anchor="middle" font-weight="600">Usuario (navegador)</text>
+  <path d="M500 62V143" stroke="#1f2933" stroke-width="2" marker-end="url(#f)"/>
+  <text x="512" y="90">HTTP :3000</text>
+  <!-- Frontend -->
+  <rect x="350" y="145" width="300" height="66" rx="8" fill="#e7f0fd" stroke="#0b5ed7" stroke-width="2"/>
+  <text x="500" y="173" text-anchor="middle" font-weight="700">frontend</text>
+  <text x="500" y="197" text-anchor="middle" font-size="16">React + Nginx</text>
+  <path d="M500 211V278" stroke="#1f2933" stroke-width="2" marker-end="url(#f)"/>
+  <text x="512" y="250">REST /api/** (proxy de Nginx)</text>
+  <!-- Gateway -->
+  <rect x="320" y="280" width="360" height="92" rx="8" fill="#dbeafe" stroke="#0b3d91" stroke-width="3"/>
+  <text x="500" y="308" text-anchor="middle" font-weight="700">api-gateway :8080</text>
+  <text x="500" y="332" text-anchor="middle" font-size="16">Spring Cloud Gateway</text>
+  <text x="500" y="356" text-anchor="middle" font-size="16">valida el JWT y pone X-Usuario-Id</text>
+  <!-- Eureka -->
+  <rect x="755" y="280" width="210" height="92" rx="8" fill="#f3e8ff" stroke="#7a5195" stroke-width="2"/>
+  <text x="860" y="308" text-anchor="middle" font-weight="700">eureka-server :8761</text>
+  <text x="860" y="332" text-anchor="middle" font-size="16">Service Discovery</text>
+  <text x="860" y="356" text-anchor="middle" font-size="16">(Netflix Eureka)</text>
+  <path d="M680 326H753" stroke="#7a5195" stroke-width="2" stroke-dasharray="6 5" marker-end="url(#g)"/>
+  <!-- Microservicios -->
+  <rect x="35" y="470" width="930" height="215" rx="10" fill="#f0fdf4" stroke="#16a34a" stroke-width="2"/>
+  <text x="515" y="668" font-size="16" fill="#166534">Microservicios: un contenedor cada uno</text>
+  <path d="M860 470V374" stroke="#7a5195" stroke-width="2" stroke-dasharray="6 5" marker-end="url(#g)"/>
+  <text x="870" y="415" font-size="16" fill="#7a5195">registro</text>
+  <text x="870" y="435" font-size="16" fill="#7a5195">(los 3)</text>
+  <g stroke="#1f2933" stroke-width="2" fill="none">
+    <path d="M400 372V400H165V493" marker-end="url(#f)"/>
+    <path d="M500 372V493" marker-end="url(#f)"/>
+    <path d="M600 372V455H795V493" marker-end="url(#f)"/>
+  </g>
+  <g font-size="16">
+    <text x="175" y="425">lb://auth-service</text><text x="175" y="446">/api/auth/**</text>
+    <text x="340" y="425">lb://finanzas-service</text><text x="340" y="446">/api/finanzas/**</text>
+  </g>
+  <g fill="#fff" stroke="#16a34a" stroke-width="2">
+    <rect x="55" y="495" width="220" height="140" rx="8"/><rect x="375" y="495" width="250" height="140" rx="8"/><rect x="745" y="495" width="205" height="140" rx="8"/>
+  </g>
+  <g text-anchor="middle">
+    <text x="165" y="524" font-weight="700">auth-service :8081</text>
+    <text x="500" y="524" font-weight="700">finanzas-service :8082</text>
+    <text x="847" y="524" font-weight="700">metas-service :8083</text>
+    <g font-size="16">
+      <text x="165" y="554">registro, login</text><text x="165" y="576">y emisión del JWT</text>
+      <text x="500" y="554">cuentas, categorías,</text><text x="500" y="576">transacciones, presupuestos,</text><text x="500" y="598">perfil, resumen, estadísticas</text>
+      <text x="847" y="554">metas, aportes</text><text x="847" y="576">y ahorro general</text>
+    </g>
+  </g>
+  <path d="M745 618H627" stroke="#c2410c" stroke-width="3" marker-end="url(#r)"/>
+  <text x="685" y="548" text-anchor="middle" font-size="14" fill="#c2410c" font-weight="600">OpenFeign</text>
+  <text x="685" y="566" text-anchor="middle" font-size="14" fill="#c2410c">/internal/saldo</text>
+  <text x="685" y="585" text-anchor="middle" font-size="14" fill="#c2410c" font-weight="600">Circuit</text>
+  <text x="685" y="601" text-anchor="middle" font-size="14" fill="#c2410c" font-weight="600">Breaker</text>
+  <text x="610" y="425" font-size="16">lb://metas-service</text><text x="610" y="446" font-size="16">/api/metas/**</text>
+  <!-- BD -->
+  <rect x="35" y="745" width="930" height="125" rx="10" fill="#fff7ed" stroke="#ea8c3a" stroke-width="2"/>
+  <text x="50" y="860" font-size="16" fill="#9a3412">postgres (PostgreSQL 17, una base de datos por servicio)</text>
+  <g stroke="#1f2933" stroke-width="2"><path d="M165 635V763" marker-end="url(#f)"/><path d="M500 635V763" marker-end="url(#f)"/><path d="M847 635V763" marker-end="url(#f)"/></g>
+  <text x="510" y="722" font-size="16">JPA / JDBC</text><text x="175" y="722" font-size="16">JPA / JDBC</text><text x="857" y="722" font-size="16">JPA / JDBC</text>
+  <g fill="#fff" stroke="#ea8c3a" stroke-width="2"><rect x="75" y="765" width="180" height="64" rx="22"/><rect x="410" y="765" width="180" height="64" rx="22"/><rect x="757" y="765" width="180" height="64" rx="22"/></g>
+  <g text-anchor="middle" font-weight="700"><text x="165" y="803">auth_db</text><text x="500" y="803">finanzas_db</text><text x="847" y="803">metas_db</text></g>
+</svg>

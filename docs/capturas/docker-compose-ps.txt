@@ -1,0 +1,9 @@
+# docker compose ps · 2026-12-15 15:14
+SERVICE            STATUS                       PORTS
+api-gateway        Up 11 minutes (healthy)      0.0.0.0:8080->8080/tcp, [::]:8080->8080/tcp
+auth-service       Up 8 minutes (healthy)       8081/tcp
+eureka-server      Up About an hour (healthy)   0.0.0.0:8761->8761/tcp, [::]:8761->8761/tcp
+finanzas-service   Up 10 minutes (healthy)      8082/tcp
+frontend           Up About an hour (healthy)   0.0.0.0:3000->80/tcp, [::]:3000->80/tcp
+metas-service      Up About an hour (healthy)   8083/tcp
+postgres           Up About an hour (healthy)   5432/tcp

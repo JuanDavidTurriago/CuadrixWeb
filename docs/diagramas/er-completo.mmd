@@ -1,0 +1,77 @@
+erDiagram
+  %% auth_db (auth-service)
+  USUARIO {
+    bigint id PK
+    varchar nombre
+    varchar email UK
+    varchar password_hash
+    timestamp creado_en
+  }
+
+  %% finanzas_db (finanzas-service): tablas A-D con llaves foráneas reales (D-03)
+  CATEGORIA ||--o{ TRANSACCION : "categoria_id"
+  CUENTA ||--o{ TRANSACCION : "cuenta_id"
+  CATEGORIA |o--o{ PRESUPUESTO : "categoria_id (NULL = global)"
+  CATEGORIA {
+    bigint id PK
+    varchar nombre
+    varchar tipo
+    varchar icono
+    bigint usuario_id "NULL = global"
+  }
+  CUENTA {
+    bigint id PK
+    bigint usuario_id
+    varchar nombre
+    varchar tipo
+    numeric saldo_inicial
+    timestamp creado_en
+  }
+  TRANSACCION {
+    bigint id PK
+    bigint usuario_id
+    varchar tipo
+    numeric monto
+    date fecha
+    varchar descripcion
+    bigint categoria_id FK
+    bigint cuenta_id FK
+    timestamp creado_en
+  }
+  PRESUPUESTO {
+    bigint id PK
+    bigint usuario_id
+    bigint categoria_id FK
+    numeric monto_maximo
+    boolean es_sugerido
+    timestamp creado_en
+  }
+  PERFIL_FINANCIERO {
+    bigint id PK
+    bigint usuario_id UK
+    varchar estado_laboral
+    varchar tipo_ingreso
+    varchar frecuencia_ingreso
+    numeric monto_base
+    timestamp actualizado_en
+  }
+
+  %% metas_db (metas-service)
+  META_AHORRO |o--o{ APORTE : "meta_id (NULL = ahorro general)"
+  META_AHORRO {
+    bigint id PK
+    bigint usuario_id
+    varchar nombre
+    numeric monto_objetivo
+    date fecha_limite
+    timestamp creado_en
+  }
+  APORTE {
+    bigint id PK
+    bigint usuario_id
+    bigint meta_id FK
+    numeric monto
+    date fecha
+    varchar nota
+    timestamp creado_en
+  }

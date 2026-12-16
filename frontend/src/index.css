@@ -1,0 +1,59 @@
+/* Estilos de estructura. Los colores están en tema.css. */
+
+/* El contenido puede encogerse: así las tablas se desplazan dentro de su contenedor (RNF-02). */
+.contenido {
+  min-width: 0;
+}
+
+@media (min-width: 992px) {
+  .barra-lateral {
+    width: 15rem;
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    overflow-y: auto;
+  }
+}
+
+.menu-enlace {
+  color: var(--cx-tinta-suave);
+}
+
+.menu-enlace:hover {
+  color: #fff;
+  background-color: rgba(255, 255, 255, 0.08);
+}
+
+/* La opción actual se marca con fondo, peso y la barra ámbar: no depende solo del color. */
+.menu-enlace.active {
+  color: #fff;
+  background-color: var(--bs-primary);
+  background-image: linear-gradient(var(--cx-ambar), var(--cx-ambar));
+  background-repeat: no-repeat;
+  background-position: 0.375rem center;
+  background-size: 3px 1.25rem;
+  font-weight: 600;
+}
+
+/*
+ * Celular y tableta (CDW-33, RNF-02): los botones pequeños (editar, eliminar, categorías del
+ * registro rápido) quedan de al menos 40 px para tocarlos con el dedo sin equivocarse.
+ */
+@media (max-width: 991.98px) {
+  .btn-sm {
+    min-width: 2.5rem;
+    min-height: 2.5rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+}
+
+/* Los avisos (toasts) miden 350 px: en celular no deben pasarse del ancho de la pantalla (CDW-33). */
+.toast-container {
+  max-width: 100%;
+}
+
+.toast-container .toast {
+  max-width: calc(100vw - 2rem);
+}

@@ -1,0 +1,47 @@
+erDiagram
+  CATEGORIA ||--o{ TRANSACCION : "categoria_id"
+  CUENTA ||--o{ TRANSACCION : "cuenta_id"
+  CATEGORIA |o--o{ PRESUPUESTO : "categoria_id (NULL = global)"
+  CATEGORIA {
+    bigint id PK
+    varchar nombre
+    varchar tipo
+    varchar icono
+    bigint usuario_id "NULL = global"
+  }
+  CUENTA {
+    bigint id PK
+    bigint usuario_id
+    varchar nombre
+    varchar tipo
+    numeric saldo_inicial
+    timestamp creado_en
+  }
+  TRANSACCION {
+    bigint id PK
+    bigint usuario_id
+    varchar tipo
+    numeric monto
+    date fecha
+    varchar descripcion
+    bigint categoria_id FK
+    bigint cuenta_id FK
+    timestamp creado_en
+  }
+  PRESUPUESTO {
+    bigint id PK
+    bigint usuario_id
+    bigint categoria_id FK
+    numeric monto_maximo
+    boolean es_sugerido
+    timestamp creado_en
+  }
+  PERFIL_FINANCIERO {
+    bigint id PK
+    bigint usuario_id UK
+    varchar estado_laboral
+    varchar tipo_ingreso
+    varchar frecuencia_ingreso
+    numeric monto_base
+    timestamp actualizado_en
+  }
